@@ -711,8 +711,8 @@
       <!-- Sign In Form -->
       <form id="login-form">
         <div class="form-group">
-          <label for="login-username" class="form-label">Username / Email</label>
-          <input type="text" id="login-username" class="form-input" placeholder="e.g., admin" value="admin" />
+          <label for="login-email" class="form-label">email / Email</label>
+          <input type="text" id="login-email" class="form-input" placeholder="e.g., admin" value="admin" />
         </div>
         <div class="form-group">
           <label for="login-password" class="form-label">Password</label>
@@ -736,8 +736,8 @@
           <input type="text" id="reg-fullname" class="form-input" placeholder="e.g., Alex Morgan" required />
         </div>
         <div class="form-group">
-          <label for="reg-username" class="form-label">Username / Email</label>
-          <input type="text" id="reg-username" class="form-input" placeholder="e.g., alex.morgan" required />
+          <label for="reg-email" class="form-label">Email</label>
+          <input type="text" id="reg-email" class="form-input" placeholder="e.g., john.johnson@mail.com" required />
         </div>
         <div class="form-group">
           <label for="reg-password" class="form-label">Password</label>
@@ -915,7 +915,7 @@
                   <thead>
                     <tr>
                       <th>Full Name</th>
-                      <th>Username</th>
+                      <th>email</th>
                       <th>Role</th>
                     </tr>
                   </thead>
@@ -991,8 +991,8 @@
                     <input type="text" id="user-fullname" class="form-input" placeholder="e.g., Jordan Lee" required />
                   </div>
                   <div class="form-group">
-                    <label for="user-username" class="form-label">Username / Email</label>
-                    <input type="text" id="user-username" class="form-input" placeholder="e.g., jordan.lee" required />
+                    <label for="user-email" class="form-label">email / Email</label>
+                    <input type="text" id="user-email" class="form-input" placeholder="e.g., jordan.lee" required />
                   </div>
                   <div class="form-group">
                     <label for="user-password" class="form-label">Password</label>
@@ -1016,7 +1016,7 @@
                   <thead>
                     <tr>
                       <th>Full Name</th>
-                      <th>Username</th>
+                      <th>email</th>
                       <th>Current Role</th>
                       <th class="text-right">Action</th>
                     </tr>
@@ -1039,7 +1039,7 @@
        IN-MEMORY MOCK ARRAYS (No localStorage, No Backend)
        ===================================================================== */
     let users = [
-      { id: 'u-1', fullName: 'Administrator', username: 'admin', role: 'Admin' }
+      { id: 'u-1', fullName: 'Administrator', email: 'admin', role: 'Admin' }
     ];
 
     let currentUser = null;
@@ -1161,7 +1161,7 @@
           return `
             <tr>
               <td class="cell-strong">${escapeHtml(u.fullName)}</td>
-              <td>${escapeHtml(u.username)}</td>
+              <td>${escapeHtml(u.email)}</td>
               <td><span class="badge ${badgeClass}">${escapeHtml(u.role)}</span></td>
             </tr>`;
         })
@@ -1199,7 +1199,7 @@
           return `
             <tr>
               <td class="cell-strong">${escapeHtml(u.fullName)}</td>
-              <td>${escapeHtml(u.username)}</td>
+              <td>${escapeHtml(u.email)}</td>
               <td><span class="badge ${badgeClass}">${escapeHtml(u.role)}</span></td>
               <td class="text-right">${actionHtml}</td>
             </tr>`;
@@ -1232,38 +1232,99 @@
       document.getElementById('to-login-btn').addEventListener('click', () => setAuthMode('login'));
 
       // 1) Sign In -> goes straight to dashboard
-      document.getElementById('login-form').addEventListener('submit', (e) => {
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        const username = document.getElementById('login-username').value.trim();
-        const found = users.find((u) => u.username.toLowerCase() === username.toLowerCase());
-        currentUser = found ? { ...found } : { ...users[0] };
-        switchView('dashboard');
-        renderAuthState();
-        showToast('Signed in as ' + currentUser.fullName + '.');
+        const email = document.getElementById('login-email').value.trim();
+        const password = document.getElementById('login-password').value;
+
+        if (!email || !password) {
+          showToast('Please enter both email and password.', true);
+          return;
+        }
+
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ email, password }),
+          });
+
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            showToast(data.detail || 'Sign in failed.', true);
+            return;
+          }
+
+          currentUser = {
+            id: data.id,
+            fullName: data.full_name,
+            email: data.email,
+            role: data.role,
+          };
+
+          switchView('dashboard');
+          renderAuthState();
+          showToast('Signed in as ' + currentUser.fullName + '.');
+        } catch {
+          showToast('Network error while signing in.', true);
+        }
       });
 
       // 1) Register new Member account
-      document.getElementById('register-form').addEventListener('submit', (e) => {
+      document.getElementById('register-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const fullName = document.getElementById('reg-fullname').value.trim();
-        const username = document.getElementById('reg-username').value.trim();
-        if (!fullName || !username) return;
+        const email = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-password').value;
+        if (!fullName || !email || !password) return;
 
-        if (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
-          showToast('That username/email already exists.', true);
-          return;
+        console.log(password)
+
+        try {
+          const res = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            credentials: 'include',
+            body: JSON.stringify({
+              full_name: fullName,
+              email: email,
+              pw: password
+            })
+          });
+
+          const data = await json().catch(() => ({}));
+          if (!res.ok) {
+            showToast(data.detail || 'Could not register account.', true);
+            return;
+          }
+
+          if (!users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
+            users.push({
+              id: data.id,
+              fullName: data.full_name,
+              email: data.email,
+              role: data.role
+            });
+          }
+          e.target.reset();
+          setAuthMode('login');
+          document.getElementById('login-email').value = data.email
+          showToast('Member account registered! Click Sign In.');
+        } catch{
+          showToast('Network error while registering.', true)
         }
 
         const newUser = {
           id: 'u-' + Date.now(),
           fullName,
-          username,
+          email,
           role: 'Member'
         };
         users.push(newUser);
         e.target.reset();
         setAuthMode('login');
-        document.getElementById('login-username').value = username;
+        document.getElementById('login-email').value = email;
         showToast('Member account registered! Click Sign In.');
       });
 
@@ -1320,15 +1381,15 @@
       document.getElementById('create-user-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const fullName = document.getElementById('user-fullname').value.trim();
-        const username = document.getElementById('user-username').value.trim();
-        if (!fullName || !username) return;
+        const email = document.getElementById('user-email').value.trim();
+        if (!fullName || !email) return;
 
-        if (users.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
-          showToast('A user with that username already exists.', true);
+        if (users.some((u) => u.email.toLowerCase() === email.toLowerCase())) {
+          showToast('A user with that email already exists.', true);
           return;
         }
 
-        users.push({ id: 'u-' + Date.now(), fullName, username, role: 'Member' });
+        users.push({ id: 'u-' + Date.now(), fullName, email, role: 'Member' });
         e.target.reset();
         renderAll();
         showToast('Created Member account for ' + fullName + '.');

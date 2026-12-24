@@ -1,5 +1,11 @@
-from sqlalchemy import Column, Boolean, Integer, String, create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker
+from flask import *
+from sqlalchemy import *
+from sqlalchemy.orm import *
+from json import *
+from flask_bcrypt import *
+
+app = Flask(__name__, template_folder="dashboard")
+bcrypt = Bcrypt(app)
 
 Base = declarative_base()
 
@@ -31,14 +37,24 @@ class book(Base):
         self.publicationDate = publicationDate
         self.publisher = publisher
 
-engineBooks = create_engine("sqlite:///books.db")
-engineUsers = create_engine("sqlite:///users.db")
-Base.metadata.create_all(engineBooks)
-Base.metadata.create_all(engineUsers)
+@app.route('/login')
+def loginPage():
+    return render_template('index.html')
 
-# 3. Open a session and save the object directly
-Session = sessionmaker(bind=engineBooks)
-session = Session()
+@app.route('/api/auth/register', methods=['POST'])
+def register():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"detail": "request body must be valid JSON"}), 400
+    
+    username = (data.get("username") or "").strip()
+    email = data.get("email") or ""
+    password_hash = bcrypt.generate_password_hash(data.get("pw") or "")
 
-session.commit()
-session.close()
+    if not username or email or password_hash:
+        return jsonify({"detail": "Username, email and password are required."}), 400
+    print(username)
+    return jsonify({"received_username": username})
+@app.route('/api/auth/login', methods=['POST'])
+def login():
+    pass
