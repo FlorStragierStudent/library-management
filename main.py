@@ -43,17 +43,18 @@ def loginPage():
 
 @app.route('/api/auth/register', methods=['POST'])
 def register():
+    #get request
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return jsonify({"detail": "request body must be valid JSON"}), 400
-    
+
+    #get data from json body from request
     username = (data.get("username") or "").strip()
     email = data.get("email") or ""
     password_hash = bcrypt.generate_password_hash(data.get("pw") or "")
 
     if not username or email or password_hash:
         return jsonify({"detail": "Username, email and password are required."}), 400
-    print(username)
     return jsonify({"received_username": username})
 @app.route('/api/auth/login', methods=['POST'])
 def login():
